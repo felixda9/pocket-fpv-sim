@@ -1,0 +1,47 @@
+<h1 align="center">Pocket FPV Sim</h1>
+
+<p align="center">An FPV drone simulator that runs on the RadioMaster Pocket's own screen.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/radio-RadioMaster%20Pocket-0078D4?style=flat-square" alt="RadioMaster Pocket">
+  <img src="https://img.shields.io/badge/EdgeTX-Lua%20tool-30d158?style=flat-square" alt="EdgeTX Lua tool">
+  <img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT license">
+</p>
+
+<p align="center"><img src="docs/flight.gif" alt="One lap of the House track" width="560"></p>
+
+- Flies like a BETAFPV Meteor75 Pro: motors, battery sag, prop wash and crashes
+- Betaflight-style PID loop and rates, with Liftoff: Micro Drones rates by default
+- Acro, Angle and Horizon
+- Four gate tracks with lap times, plus free fly
+- No custom firmware
+
+## Install
+
+1. Plug the radio in by USB and choose **USB Storage**.
+2. Run `install.bat`, or copy the `SCRIPTS` folder from `SDCARD` to the SD card.
+3. Eject the drive, press **SYS** and open **FPV Sim**.
+
+> [!WARNING]
+> The radio keeps transmitting while you play. Unplug your real quad first.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Sticks | Fly, using your radio's stick mode |
+| Throttle down | Start |
+| SE or ENTER | Restart |
+| RTN | Pause |
+
+Fly through the solid black gate. An arrow points to it when it is off screen.
+
+<p align="center"><img src="docs/screens.png" alt="Main menu and the Oval, Depot and House tracks" width="640"></p>
+
+## Settings
+
+Rates, throttle curve, camera tilt, field of view, gate size, arm switch, battery, sound and vibration.
+
+## License
+
+MIT
