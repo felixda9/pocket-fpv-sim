@@ -36,13 +36,13 @@
 | SE or ENTER | Restart |
 | RTN | Pause |
 
-Fly through the solid black gate. The dashed line on the floor leads to the next one.
+Fly through the thick black gate. The dashed line on the floor leads to the next one. Grey things are solid, and they get darker when you are about to hit them.
 
 <p align="center"><img src="docs/screens.png" alt="Main menu and the Oval, Depot and House tracks" width="640"></p>
 
 ## Settings
 
-Rates, throttle curve, camera tilt, field of view, gate size, gate arrow, arm switch, battery, sound and vibration.
+Graphics presets (Clean, Bold, Detailed, Fast), crosshair, rates, throttle curve, camera tilt, field of view, gate size, gate arrow, arm switch, battery, sound and vibration.
 
 ## License
 
