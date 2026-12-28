@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT license">
 </p>
 
-<p align="center"><img src="docs/flight.gif" alt="One lap of the House track" width="560"></p>
+<p align="center"><img src="docs/flight.gif" alt="A lap of the Figure 8 track on the Pocket's screen" width="548"></p>
 
 - Flies like a BETAFPV Meteor75 Pro: motors, battery sag, prop wash and crashes
 - Betaflight-style PID loop and rates, with Liftoff: Micro Drones rates by default
@@ -22,7 +22,7 @@
 
 1. Plug the radio in by USB and choose **USB Storage**.
 2. Run `install.bat`, or copy the `SCRIPTS` folder from `SDCARD` to the SD card.
-3. Eject the drive, press **SYS** and open **FPV Sim**.
+3. Eject the drive, press **SYS** and open **FPV Sim**. The first start takes a few seconds.
 
 > [!NOTE]
 > The sim switches the transmitter off and back on by itself on EdgeTX 2.8 to 2.10. On newer versions, pick a model with its RF module set to OFF first.
