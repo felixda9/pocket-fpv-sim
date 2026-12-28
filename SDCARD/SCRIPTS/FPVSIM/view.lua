@@ -1,6 +1,8 @@
 -- 1-bit 3D view for a 128x64 LCD. Camera space: x right, y up, z forward.
+-- The LCD needs about 150 ms to darken a pixel, so thin moving lines fade away. Everything here is
+-- solid areas, thick lines, and shading whose dots stay put on the screen.
 local cfg, trk = ...
-local LN, PT, FR = lcd.drawLine, lcd.drawPoint, lcd.drawFilledRectangle
+local LN, FR = lcd.drawLine, lcd.drawFilledRectangle
 local floor = math.floor
 local ON, OFF = FORCE, ERASE
 local NZ = 0.05
@@ -10,6 +12,9 @@ local nb, ng = #boxes, #gates
 local ct, st = math.cos(math.rad(cfg.cam)), math.sin(math.rad(cfg.cam))
 local F = 64 / math.tan(math.rad(cfg.fov / 2))
 
+-- racing line: dash spacing and width
+local STEP, WIDE = trk.free and 4 or 2.4 * trk.k, .5 * trk.k
+
 local ox, oy, oz                             -- camera position
 local a1, a2, a3, b1, b2, b3, c1, c2, c3     -- camera right / up / forward
 local X, Y, Z, U, V = {}, {}, {}, {}, {}
@@ -18,21 +23,29 @@ for i = 1, 64 do L1[i], R1[i], L2[i], R2[i] = 0, 0, 0, 0 end
 local ord, key = {}, {}
 for i = 1, nb + ng do ord[i], key[i] = i, 0 end
 
--- 2D line clipped to the screen
-local function line(x1, y1, x2, y2, pat)
+-- 2D line clipped to the screen: 2 pixels thick, or a 4 pixel white one
+local function line(x1, y1, x2, y2, white)
+  local o, n, c = 0, 1, ON
+  if white then o, n, c = 2, 3, OFF end
+  local hx, hy = 127 - n + o, 63 - n + o
   if x1 > x2 then x1, y1, x2, y2 = x2, y2, x1, y1 end
-  if x2 < 0 or x1 > 127 then return end
-  if x1 < 0 then y1 = y1 - x1 * (y2 - y1) / (x2 - x1); x1 = 0 end
-  if x2 > 127 then y2 = y2 + (127 - x2) * (y2 - y1) / (x2 - x1); x2 = 127 end
+  if x2 < o or x1 > hx then return end
+  if x1 < o then y1 = y1 + (o - x1) * (y2 - y1) / (x2 - x1); x1 = o end
+  if x2 > hx then y2 = y2 + (hx - x2) * (y2 - y1) / (x2 - x1); x2 = hx end
   if y1 > y2 then x1, y1, x2, y2 = x2, y2, x1, y1 end
-  if y2 < 0 or y1 > 63 then return end
-  if y1 < 0 then x1 = x1 - y1 * (x2 - x1) / (y2 - y1); y1 = 0 end
-  if y2 > 63 then x2 = x2 + (63 - y2) * (x2 - x1) / (y2 - y1); y2 = 63 end
-  LN(x1 + .5, y1 + .5, x2 + .5, y2 + .5, pat, ON)
+  if y2 < o or y1 > hy then return end
+  if y1 < o then x1 = x1 + (o - y1) * (x2 - x1) / (y2 - y1); y1 = o end
+  if y2 > hy then x2 = x2 + (hy - y2) * (x2 - x1) / (y2 - y1); y2 = hy end
+  local dx = x2 > x1 and x2 - x1 or x1 - x2
+  if dx > y2 - y1 then
+    for i = -o, n - o do LN(x1 + .5, y1 + i, x2 + .5, y2 + i, SOLID, c) end
+  else
+    for i = -o, n - o do LN(x1 + i, y1 + .5, x2 + i, y2 + .5, SOLID, c) end
+  end
 end
 
 -- 3D line, camera space, clipped to the near plane
-local function seg(ax, ay, az, bx, by, bz, pat)
+local function seg(ax, ay, az, bx, by, bz)
   if az < NZ then
     if bz < NZ then return end
     local t = (NZ - az) / (bz - az)
@@ -42,7 +55,7 @@ local function seg(ax, ay, az, bx, by, bz, pat)
     bx, by, bz = bx + (ax - bx) * t, by + (ay - by) * t, NZ
   end
   local p, q = F / az, F / bz
-  line(64 + ax * p, 32 - ay * p, 64 + bx * q, 32 - by * q, pat)
+  line(64 + ax * p, 32 - ay * p, 64 + bx * q, 32 - by * q)
 end
 
 -- project polygon X,Y,Z[1..4] into U,V with near clipping
@@ -66,8 +79,9 @@ local function proj()
   return m
 end
 
--- rasterise convex U,V[1..m] every st-th row. Edges going down fill one side, edges
--- going up the other. Returns first/last row (1..64) and the left/right tables.
+-- rasterise convex U,V[1..m] every st-th row (st = 0: every row, or every other one on tall shapes).
+-- Edges going down fill one side, edges going up the other.
+-- Returns first/last row (1..64), the left/right tables and the row step
 local function spans(m, A, B, st)
   local lo, hi, le, ri = V[1], V[1], U[1], U[1]
   for i = 2, m do
@@ -78,6 +92,8 @@ local function spans(m, A, B, st)
   if hi < 0 or lo > 63 or ri < 0 or le > 127 then return 1, 0, A, B end
   local r0 = lo <= 0 and 1 or -floor(-lo) + 1
   local r1 = hi >= 63 and 64 or floor(hi) + 1
+  if st == 0 then st = r1 - r0 > 24 and 2 or 1 end
+  if st == 2 and r0 % 2 == 0 then r0 = r0 + 1 end
   if r0 > r1 then return 1, 0, A, B end
   local ax, ay = U[m], V[m] + 1
   for i = 1, m do
@@ -99,38 +115,17 @@ local function spans(m, A, B, st)
   end
   -- which side is left? ask the widest-looking middle row
   local c = r0 + floor((r1 - r0) / 2 / st) * st
-  if A[c] > B[c] then return r0, r1, B, A end
-  return r0, r1, A, B
+  if A[c] > B[c] then return r0, r1, B, A, st end
+  return r0, r1, A, B, st
 end
 
-local function outline(m, pat)
+local function outline(m, white)
   local ax, ay = U[m], V[m]
   for i = 1, m do
     local bx, by = U[i], V[i]
-    line(ax, ay, bx, by, pat)
+    line(ax, ay, bx, by, white)
     ax, ay = bx, by
   end
-end
-
--- one box face: white, optional light shade, black outline
-local function face(shade)
-  local m = proj()
-  if m < 3 then return end
-  local r0, r1, L, R = spans(m, L1, R1, 2)
-  if r0 > r1 then return end
-  for r = r0, r1, 2 do
-    local l, q = L[r], R[r]
-    if l < 0 then l = 0 end
-    if q > 127 then q = 127 end
-    if q >= l then
-      FR(l, r - 1, q - l + 1, r < r1 and 2 or 1, OFF)
-      if shade then
-        local o = floor(r / 2) * 2
-        if o > 0 then LN(l, o - 1, q, o - 1, o % 4 == 0 and 0x11 or 0x44, ON) end
-      end
-    end
-  end
-  outline(m, SOLID)
 end
 
 local function quad(x, y, z, p, q, r, s, t, u)
@@ -138,6 +133,44 @@ local function quad(x, y, z, p, q, r, s, t, u)
   X[2], Y[2], Z[2] = x + p, y + q, z + r
   X[3], Y[3], Z[3] = x + p + s, y + q + t, z + r + u
   X[4], Y[4], Z[4] = x + s, y + t, z + u
+end
+
+-- fill polygon U,V[1..m]: 0 white, 1 black, 2 grey, 3 light grey over what is there.
+-- The dots of the greys stay put on the screen
+local function fill(m, how)
+  local r0, r1, L, R, st = spans(m, L1, R1, how == 3 and 2 or how == 1 and 1 or 0)
+  if r0 > r1 then return false end
+  local c = how == 1 and ON or OFF
+  local full
+  for r = r0, r1, st do
+    local l, q = L[r], R[r]
+    if l < 0 then l = 0 end
+    if q > 127 then q = 127 end
+    if q >= l then
+      if how == 3 then LN(l, r - 1, q, r - 1, 0x55, ON)
+      elseif how == 1 and l == 0 and q == 127 then full = full or r
+      else
+        -- rows across the whole screen are drawn in one go
+        if full then FR(0, full - 1, 128, r - full, c); full = nil end
+        if st == 2 then
+          l = floor(l)
+          FR(l, r - 1, floor(q) - l + 1, 2, c)
+          if how == 2 then LN(l, r - 1, q, r - 1, 0x55, ON); LN(l, r, q, r, 0xAA, ON) end
+        else
+          LN(l, r - 1, q, r - 1, SOLID, c)
+          if how == 2 then LN(l, r - 1, q, r - 1, r % 2 == 1 and 0x55 or 0xAA, ON) end
+        end
+      end
+    end
+  end
+  if full then FR(0, full - 1, 128, r1 - full + 1, c) end
+  return true
+end
+
+-- one box face
+local function face(shade)
+  local m = proj()
+  if m >= 3 and fill(m, shade and 2 or 0) then outline(m) end
 end
 
 local function box(b)
@@ -153,6 +186,9 @@ local function box(b)
   local lim = mz * 64 / F
   if x + (p < 0 and p or 0) + (s < 0 and s or 0) + (e < 0 and e or 0) > lim
       or x + (p > 0 and p or 0) + (s > 0 and s or 0) + (e > 0 and e or 0) < -lim then return end
+  lim = lim / 2
+  if y + (q < 0 and q or 0) + (t < 0 and t or 0) + (f < 0 and f or 0) > lim
+      or y + (q > 0 and q or 0) + (t > 0 and t or 0) + (f > 0 and f or 0) < -lim then return end
   if dz > 0 then quad(x, y, z, p, q, r, s, t, u); face(true)
   elseif oz > b[6] then quad(x + e, y + f, z + g, p, q, r, s, t, u); face(false) end
   if dx > 0 then quad(x, y, z, s, t, u, e, f, g); face(true)
@@ -161,7 +197,22 @@ local function box(b)
   elseif oy > b[5] then quad(x + s, y + t, z + u, p, q, r, e, f, g); face(false) end
 end
 
-local function gate(g, mode)
+-- part of one gate row, n pixels high
+local function bar(l, r, y, black, n)
+  if l < 0 then l = 0 end
+  if r > 127 then r = 127 end
+  if r < l then return end
+  if n == 2 then
+    l = floor(l)
+    FR(l, y, floor(r) - l + 1, 2, black and ON or OFF)
+  else LN(l, y, r, y, SOLID, black and ON or OFF) end
+  if not black then
+    for i = y, y + n - 1 do LN(l, i, r, i, i % 2 == 0 and 0x55 or 0xAA, ON) end
+  end
+end
+
+-- square frame. solid black with a white rim = fly through this one, grey = later or wrong side
+local function gate(g, black)
   local dx, dy, dz = g[1] - ox, g[2] - oy, g[3] - oz
   local x, y, z = a1 * dx + a2 * dy + a3 * dz, b1 * dx + b2 * dy + b3 * dz, c1 * dx + c2 * dy + c3 * dz
   local ho, hi, s, c = g.ho, g.hi, g.s, g.c
@@ -169,114 +220,87 @@ local function gate(g, mode)
   if far < NZ then return x, y, z end
   local lim = far * 64 / F + ho * 1.5
   if x > lim or x < -lim then return x, y, z end
+  -- far away the bars keep a minimum thickness
+  local w = z / F * (black and 3.2 or 2.4)
+  if ho - hi < w then ho = hi + w end
   local p, q, r = a1 * c - a2 * s, b1 * c - b2 * s, c1 * c - c2 * s
   local e, f, h = p * ho, q * ho, r * ho
   local i, j, k = a3 * ho, b3 * ho, c3 * ho
-  -- legs down to the floor
-  local d = g[3] - ho
-  if d > 0.05 and (mode > 0 or z < 9) then
-    local u, v, w = x - i, y - j, z - k
-    local lx, ly, lz = a3 * d, b3 * d, c3 * d
-    local pat = mode == 0 and DOTTED or SOLID
-    seg(u - e, v - f, w - h, u - e - lx, v - f - ly, w - h - lz, pat)
-    seg(u + e, v + f, w + h, u + e - lx, v + f - ly, w + h - lz, pat)
-  end
   quad(x - e - i, y - f - j, z - h - k, 2 * e, 2 * f, 2 * h, 2 * i, 2 * j, 2 * k)
   local m = proj()
   if m < 3 then return x, y, z end
-  local r0, r1, i0, i1, LO, RO, LI, RI = 1, 0, 1, 0
-  outline(m, SOLID)
-  local st = 1
-  if mode > 0 then
-    r0, r1, LO, RO = spans(m, L1, R1, 1)
-    if r1 - r0 > 60 then st = 2 end
-  elseif z > 9 then return x, y, z end
+  local r0, r1, LO, RO, st = spans(m, L1, R1, 0)
+  if black then outline(m, true) end
   local n = hi / ho
   e, f, h, i, j, k = e * n, f * n, h * n, i * n, j * n, k * n
   quad(x - e - i, y - f - j, z - h - k, 2 * e, 2 * f, 2 * h, 2 * i, 2 * j, 2 * k)
   m = proj()
+  local i0, i1, LI, RI = 1, 0
   if m >= 3 then
-    if mode == 0 then
-      outline(m, SOLID)
-    else
-      i0, i1, LI, RI = spans(m, L2, R2, 1)
-    end
+    i0, i1, LI, RI = spans(m, L2, R2, st or 1)
+    if black then outline(m, true) end
   end
-  for w = r0, r1, st do
-    local l, o, il, ir = LO[w], RO[w], 999, -999
-    if w >= i0 and w <= i1 then il, ir = LI[w], RI[w] end
-    if l < 0 then l = 0 end
-    if o > 127 then o = 127 end
-    if il > 127 then il = 127 end
-    if ir < 0 then ir = 0 end
-    if st == 2 and mode == 1 then
-      local n = w < r1 and 2 or 1
-      if il > ir then
-        if o >= l then FR(l, w - 1, o - l + 1, n, ON) end
-      else
-        if il >= l then FR(l, w - 1, il - l + 1, n, ON) end
-        if o >= ir then FR(ir, w - 1, o - ir + 1, n, ON) end
-      end
-    else
-      -- wrong side of the gate: half tone
-      local pat = mode == 1 and SOLID or w % 2 == 0 and 0x55 or 0xAA
-      if il > ir then
-        if o >= l then LN(l, w - 1, o, w - 1, pat, ON) end
-      else
-        if il >= l then LN(l, w - 1, il, w - 1, pat, ON) end
-        if o >= ir then LN(ir, w - 1, o, w - 1, pat, ON) end
-      end
-    end
+  for w = r0, r1, st or 1 do
+    if w >= i0 and w <= i1 then
+      bar(LO[w], LI[w], w - 1, black, st)
+      bar(RI[w], RO[w], w - 1, black, st)
+    else bar(LO[w], RO[w], w - 1, black, st) end
   end
   return x, y, z
 end
 
-local function room()
+-- dashed white line on the floor from gate g to gate h. x, y, z: room corner in camera space
+local function path(g, h, x, y, z)
+  local dx, dy = h[1] - g[1], h[2] - g[2]
+  local len = math.sqrt(dx * dx + dy * dy)
+  local n = floor(len / STEP + .5)
+  if n < 1 then n = 1 end
+  dx, dy = dx / n, dy / n
+  local k = WIDE * n / len
+  local wx, wy = dy * k, -dx * k
+  -- one dash and its width in camera space
+  local p, q, r = (a1 * dx + a2 * dy) / 2, (b1 * dx + b2 * dy) / 2, (c1 * dx + c2 * dy) / 2
+  local s, t, u = a1 * wx + a2 * wy, b1 * wx + b2 * wy, c1 * wx + c2 * wy
+  x = x + a1 * g[1] + a2 * g[2] - s / 2 + p / 2
+  y = y + b1 * g[1] + b2 * g[2] - t / 2 + q / 2
+  z = z + c1 * g[1] + c2 * g[2] - u / 2 + r / 2
+  for i = 1, n do
+    local far = z + (r > 0 and r or 0) + 1
+    local lim = far * 64 / F + 1
+    -- skip dashes behind, too far away or beside the view
+    if far > 1 and z < 14 and x < lim + 1 and x > -lim - 1 then
+      quad(x, y, z, p, q, r, s, t, u)
+      local m = proj()
+      if m >= 3 then fill(m, 0) end
+    end
+    x, y, z = x + 2 * p, y + 2 * q, z + 2 * r
+  end
+end
+
+-- black floor, shaded side walls, white end walls and ceiling
+local function room(nxt)
   local x, y, z = -a1 * ox - a2 * oy - a3 * oz, -b1 * ox - b2 * oy - b3 * oz, -c1 * ox - c2 * oy - c3 * oz
   local p, q, r = a1 * W, b1 * W, c1 * W
   local s, t, u = a2 * D, b2 * D, c2 * D
   local e, f, g = a3 * H, b3 * H, c3 * H
-  local x2, y2, z2 = x + p, y + q, z + r
-  local x3, y3, z3 = x2 + s, y2 + t, z2 + u
-  local x4, y4, z4 = x + s, y + t, z + u
-  seg(x, y, z, x2, y2, z2, SOLID); seg(x2, y2, z2, x3, y3, z3, SOLID)
-  seg(x3, y3, z3, x4, y4, z4, SOLID); seg(x4, y4, z4, x, y, z, SOLID)
-  seg(x, y, z, x + e, y + f, z + g, SOLID); seg(x2, y2, z2, x2 + e, y2 + f, z2 + g, SOLID)
-  seg(x3, y3, z3, x3 + e, y3 + f, z3 + g, SOLID); seg(x4, y4, z4, x4 + e, y4 + f, z4 + g, SOLID)
-  x, y, z, x2, y2, z2 = x + e, y + f, z + g, x2 + e, y2 + f, z2 + g
-  x3, y3, z3, x4, y4, z4 = x3 + e, y3 + f, z3 + g, x4 + e, y4 + f, z4 + g
-  seg(x, y, z, x2, y2, z2, DOTTED); seg(x2, y2, z2, x3, y3, z3, DOTTED)
-  seg(x3, y3, z3, x4, y4, z4, DOTTED); seg(x4, y4, z4, x, y, z, DOTTED)
-end
-
--- dots on the floor every metre (2 m when high up): speed and height cue
-local function dots()
-  local s = oz > 3.5 and 2 or 1
-  local n = 4
-  local k = n * s * 0.85
-  local gx, gy = floor((ox + c1 * k) / s) * s, floor((oy + c2 * k) / s) * s
-  local x0, x1, y0, y1 = gx - n * s, gx + n * s, gy - n * s, gy + n * s
-  if x0 < s then x0 = s end
-  if y0 < s then y0 = s end
-  if x1 > W - .5 then x1 = floor((W - .5) / s) * s end
-  if y1 > D - .5 then y1 = floor((D - .5) / s) * s end
-  local ys = y0 - oy
-  local sa, sb, sc = a2 * s, b2 * s, c2 * s
-  for wx = x0, x1, s do
-    local dx = wx - ox
-    local x = a1 * dx + a2 * ys - a3 * oz
-    local y = b1 * dx + b2 * ys - b3 * oz
-    local z = c1 * dx + c2 * ys - c3 * oz
-    for _ = y0, y1, s do
-      if z > 0.15 then
-        local q = F / z
-        local u, v = 64 + x * q, 32 - y * q
-        if u >= 0 and u < 127 and v >= 0 and v < 63 then
-          if z < 2.2 then FR(u, v, 2, 2, ON) else PT(u, v, ON) end
-        end
-      end
-      x, y, z = x + sa, y + sb, z + sc
+  quad(x, y, z, p, q, r, s, t, u)
+  local m = proj()
+  if m >= 3 and fill(m, 1) then
+    if nxt > 0 then
+      path(gates[(nxt - 2) % ng + 1], gates[nxt], x, y, z)
+      path(gates[nxt], gates[nxt % ng + 1], x, y, z)
+    else
+      for i = 1, ng do path(gates[i], gates[i % ng + 1], x, y, z) end
     end
+  end
+  for i = 0, 1 do
+    local x0, y0, z0 = x + p * i, y + q * i, z + r * i
+    quad(x0, y0, z0, s, t, u, e, f, g)
+    m = proj()
+    if m >= 3 then fill(m, 3) end
+    seg(x0, y0, z0, x0 + e, y0 + f, z0 + g)
+    x0, y0, z0 = x0 + s, y0 + t, z0 + u
+    seg(x0, y0, z0, x0 + e, y0 + f, z0 + g)
   end
 end
 
@@ -295,7 +319,7 @@ local function arrow(x, y, z)
   FR(u - 5, v - 5, 11, 11, OFF)
   for i = 0, 6 do
     local w = (6 - i) * 0.75
-    line(u + dx * (i - 3) - dy * w, v + dy * (i - 3) + dx * w, u + dx * (i - 3) + dy * w, v + dy * (i - 3) - dx * w, SOLID)
+    line(u + dx * (i - 3) - dy * w, v + dy * (i - 3) + dx * w, u + dx * (i - 3) + dy * w, v + dy * (i - 3) - dx * w)
   end
 end
 
@@ -306,9 +330,9 @@ return function(px, py, pz, rx, ry, rz, fx, fy, fz, ux, uy, uz, nxt)
   -- camera sits on the nose
   ox, oy, oz = px + fx * .03 + ux * .015, py + fy * .03 + uy * .015, pz + fz * .03 + uz * .015
   if oz < .012 then oz = .012 end
+  nxt = nxt or 0
   lcd.clear()
-  dots()
-  room()
+  room(nxt)
   -- painter's order, far to near
   for i = 1, nb + ng do
     local o = ord[i]
@@ -326,16 +350,15 @@ return function(px, py, pz, rx, ry, rz, fx, fy, fz, ux, uy, uz, nxt)
     key[j + 1], ord[j + 1] = k, o
   end
   local tx, ty, tz
-  nxt = nxt or 0
   for i = 1, nb + ng do
     local o = ord[i]
     if o > nb then
       local g = gates[o - nb]
       if o - nb == nxt then
         local side = (px - g[1]) * g.s + (py - g[2]) * g.c
-        tx, ty, tz = gate(g, side < 0.1 and 1 or 2)
-      elseif key[i] < 64 or o - nb == nxt % ng + 1 then gate(g, 0) end
+        tx, ty, tz = gate(g, side < 0.1)
+      elseif key[i] < 30 or o - nb == nxt % ng + 1 then gate(g, false) end
     else box(boxes[o]) end
   end
-  if tx then arrow(tx, ty, tz) end
+  if tx and cfg.arrow == 1 then arrow(tx, ty, tz) end
 end
