@@ -14,6 +14,7 @@
 - Betaflight-style PID loop and rates, with Liftoff: Micro Drones rates by default
 - Acro, Angle and Horizon
 - Four gate tracks with lap times, plus free fly
+- Bold graphics that stay clear on the Pocket's slow screen
 - Transmitter is off while you play
 - No custom firmware
 
@@ -35,13 +36,13 @@
 | SE or ENTER | Restart |
 | RTN | Pause |
 
-Fly through the solid black gate. An arrow points to it when it is off screen.
+Fly through the solid black gate. The dashed line on the floor leads to the next one.
 
 <p align="center"><img src="docs/screens.png" alt="Main menu and the Oval, Depot and House tracks" width="640"></p>
 
 ## Settings
 
-Rates, throttle curve, camera tilt, field of view, gate size, arm switch, battery, sound and vibration.
+Rates, throttle curve, camera tilt, field of view, gate size, gate arrow, arm switch, battery, sound and vibration.
 
 ## License
 
