@@ -1,0 +1,80 @@
+local toolName = "TNS| FPV Sim|TNE"
+-- Meteor75 Pro simulator for 128x64 EdgeTX radios. Files live in /SCRIPTS/FPVSIM
+local DIR = "/SCRIPTS/FPVSIM/"
+-- every setting is a whole number so it saves as key=value
+local cfg = { track = 1, mode = 1, size = 1, cam = 30, fov = 110, arm = 1, rst = 1,
+  -- stock Liftoff: Micro Drones rates (Betaflight type 1.30 / 0.73 / 0.30, yaw 1.00)
+  preset = 1, rt = 2, rc = 130, rm = 73, re = 30, yc = 100, ym = 73, ye = 30, tm = 50, te = 0,
+  batt = 1, snd = 1, vib = 1, hud = 1, fps = 2, seen = 0 }
+local E = { cfg = cfg, best = {}, dir = DIR }
+local run, nextScreen, err
+
+local function load_cfg()
+  local f = io.open(DIR .. "config.txt", "r")
+  if not f then return end
+  local s = io.read(f, 1500) or ""
+  io.close(f)
+  for k, v in string.gmatch(s, "(%w+)=(%-?%d+)") do
+    local t = string.match(k, "^best(%d+)$")
+    if t then E.best[tonumber(t)] = tonumber(v)
+    elseif cfg[k] then cfg[k] = tonumber(v) end
+  end
+end
+
+function E.save()
+  local f = io.open(DIR .. "config.txt", "w")
+  if not f then return end
+  for k, v in pairs(cfg) do io.write(f, k, "=", string.format("%d", v), "\n") end
+  for k, v in pairs(E.best) do io.write(f, "best", string.format("%d", k), "=", string.format("%d", v), "\n") end
+  io.close(f)
+end
+
+function E.part(name, ...)
+  local c, e = loadScript(DIR .. name .. ".lua")
+  if not c then err = e or "?"; return nil end
+  return c(...)
+end
+
+-- switch screen: "menu", "game", or nil to leave the tool
+function E.go(name) nextScreen = name or "quit" end
+
+local function init()
+  load_cfg()
+  nextScreen = "menu"
+end
+
+local step = 0
+local function main(ev)
+  if err then
+    lcd.clear()
+    lcd.drawText(1, 1, "FPV Sim could not load:")
+    lcd.drawText(1, 14, string.sub(err, -40, -21), SMLSIZE)
+    lcd.drawText(1, 22, string.sub(err, -20), SMLSIZE)
+    lcd.drawText(1, 40, "Copy the FPVSIM folder", SMLSIZE)
+    lcd.drawText(1, 48, "to /SCRIPTS on the SD card", SMLSIZE)
+    return ev == EVT_VIRTUAL_EXIT and 1 or 0
+  end
+  if nextScreen then
+    if nextScreen == "quit" then return 1 end
+    -- one tick to show the message, then load
+    if step == 0 then
+      run = nil
+      collectgarbage()
+      if nextScreen == "game" then
+        lcd.clear()
+        lcd.drawText(43, 28, "Loading...")
+      end
+      step = 1
+      return 0
+    end
+    step = 0
+    local n = nextScreen
+    nextScreen = nil
+    run = E.part(n, E)
+    return 0
+  end
+  if run then run(ev) end
+  return 0
+end
+
+return { init = init, run = main }
