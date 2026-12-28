@@ -7,7 +7,9 @@ local SW = { "Auto", "SA", "SB", "SC", "SD", "SE" }
 local RS = { "SE", "SA", "SB", "SC", "SD", "None" }
 -- label, key, list  or  label, key, min, max, step, suffix
 local SET = {
-  { "Flight mode", "mode", MODES }, { "Gate size", "size", { "Big", "Normal", "Race" } },
+  { "Flight mode", "mode", MODES },
+  { "Graphics", "gfx", { "Clean", "Bold", "Detailed", "Fast", "Custom" } }, { "Crosshair", "cross", { "Cross", "Dot", "Off" } },
+  { "Gate size", "size", { "Big", "Normal", "Race" } },
   { "Camera tilt", "cam", 0, 60, 5 }, { "Field of view", "fov", 80, 140, 5 },
   { "Arm switch", "arm", SW }, { "Reset switch", "rst", RS },
   { "Rates", "preset", { "Liftoff", "Quad 2023", "Quad P1", "Custom" } }, { "Rate type", "rt", { "Actual", "Betaflight" } },
@@ -16,6 +18,8 @@ local SET = {
   { "Throttle mid", "tm", 0, 100, 5 }, { "Throttle expo", "te", 0, 100, 5 },
   { "Battery", "batt", { "Real", "Endless" } }, { "Sound", "snd", { "Low", "Medium", "Loud", "Off" } },
   { "Vibration", "vib", YES }, { "Screen info", "hud", { "Simple", "Full", "Off" } },
+  { "Obstacles", "tone", { "Grey", "Dark", "White" } }, { "Room lines", "edge", { "Off", "On" } },
+  { "Floor line", "dash", YES }, { "Hit warning", "warn", YES }, { "Next gate", "bold", { "Normal", "Thick" } },
   { "Gate arrow", "arrow", YES }, { "Frame rate", "fps", { "20", "40" } },
 }
 -- rate type, then the KEYS below
@@ -23,6 +27,10 @@ local PRE = { { 2, 130, 73, 30, 100, 73, 30, 50, 0 }, { 1, 70, 670, 0, 70, 670, 
 -- names for the Betaflight rate type
 local ALT = { rc = "R/P RC rate", rm = "R/P super", yc = "Yaw RC rate", ym = "Yaw super" }
 local KEYS = { "rc", "rm", "re", "yc", "ym", "ye", "tm", "te" }
+
+-- graphics presets, then the keys they set
+local GFX = { { 1, 1, 1, 1, 1 }, { 2, 1, 1, 1, 2 }, { 1, 2, 1, 1, 1 }, { 3, 1, 2, 1, 1 } }
+local GKEYS = { "tone", "edge", "dash", "warn", "bold" }
 
 local page, sel, top, edit = "main", 1, 1, false
 local dirty = false
@@ -33,6 +41,9 @@ local function changed(k)
   if k == "preset" and PRE[cfg.preset] then
     for i = 1, 8 do cfg[KEYS[i]] = PRE[cfg.preset][i + 1] end
     cfg.rt = PRE[cfg.preset][1]
+  elseif k == "gfx" then
+    local g = GFX[cfg.gfx]
+    if g then for i = 1, 5 do cfg[GKEYS[i]] = g[i] end end
   elseif k == "rt" then
     cfg.preset = 4
     -- start each rate type from its Betaflight default
@@ -40,6 +51,7 @@ local function changed(k)
     else cfg.rc, cfg.rm, cfg.re, cfg.yc, cfg.ym, cfg.ye = 70, 670, 0, 70, 670, 0 end
   else
     for i = 1, 8 do if KEYS[i] == k then cfg.preset = 4 end end
+    for i = 1, 5 do if GKEYS[i] == k then cfg.gfx = 5 end end
   end
 end
 

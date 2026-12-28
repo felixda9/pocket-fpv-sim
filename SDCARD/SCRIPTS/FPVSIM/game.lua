@@ -1,9 +1,5 @@
-local E = ...
+local E, trk, P, draw = ...
 local cfg = E.cfg
-local trk = E.part("tracks", cfg.track, cfg.size)
-local P = E.part("phys", cfg, trk)
-local draw = E.part("view", cfg, trk)
-if not (trk and P and draw) then return function() end end
 
 local getValue, getTime, floor, abs = getValue, getTime, math.floor, math.abs
 local FR, TX, NU = lcd.drawFilledRectangle, lcd.drawText, lcd.drawNumber
@@ -156,7 +152,7 @@ local function frame(n)
     if left <= 0 and state == "fly" then say("BATTERY EMPTY") end
   end
   local a, b, c, d, e, f, g, h, i, j, k, l = pose()
-  draw(a, b, c, d, e, f, g, h, i, j, k, l, nxt)
+  draw(a, b, c, d, e, f, g, h, i, j, k, l, nxt, P.vel())
 end
 
 local function box(y, t, inv)

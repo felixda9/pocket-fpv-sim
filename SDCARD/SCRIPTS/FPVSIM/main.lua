@@ -4,7 +4,8 @@ local DIR, fail = ...
 local cfg = { v = 2, track = 1, mode = 1, size = 1, cam = 30, fov = 120, arm = 1, rst = 1,
   -- stock Liftoff: Micro Drones rates (Betaflight type 1.30 / 0.73 / 0.30, yaw 1.00)
   preset = 1, rt = 2, rc = 130, rm = 73, re = 30, yc = 100, ym = 73, ye = 30, tm = 50, te = 0,
-  batt = 1, snd = 4, vib = 1, hud = 1, fps = 2, arrow = 2 }
+  batt = 1, snd = 4, vib = 1, hud = 1, fps = 2, arrow = 2,
+  gfx = 1, cross = 1, tone = 1, edge = 1, dash = 1, warn = 1, bold = 1 }
 local E = { cfg = cfg, best = {}, dir = DIR }
 local run, nextScreen
 local rf, rfRestore
@@ -81,7 +82,13 @@ local function main(ev)
     step = 0
     local n = nextScreen
     nextScreen = nil
-    run = E.part(n, E)
+    if n == "game" then
+      -- the game itself last, that needs the least memory
+      local t = E.part("tracks", cfg.track, cfg.size)
+      local p = t and E.part("phys", cfg, t)
+      local v = p and E.part("view", cfg, t)
+      run = v and E.part(n, E, t, p, v)
+    else run = E.part(n, E) end
     return 0
   end
   if run then run(ev) end
