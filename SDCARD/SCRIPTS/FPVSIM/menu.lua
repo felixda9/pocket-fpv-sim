@@ -14,9 +14,9 @@ local SET = {
   { "R/P center", "rc", 1, 255, 5 }, { "R/P max", "rm", 0, 1200, 10 }, { "R/P expo", "re", 0, 100, 5 },
   { "Yaw center", "yc", 1, 255, 5 }, { "Yaw max", "ym", 0, 1200, 10 }, { "Yaw expo", "ye", 0, 100, 5 },
   { "Throttle mid", "tm", 0, 100, 5 }, { "Throttle expo", "te", 0, 100, 5 },
-  { "Battery", "batt", { "Real", "Endless" } }, { "Motor sound", "snd", { "Low", "Medium", "Loud", "Off" } },
+  { "Battery", "batt", { "Real", "Endless" } }, { "Sound", "snd", { "Low", "Medium", "Loud", "Off" } },
   { "Vibration", "vib", YES }, { "Screen info", "hud", { "Simple", "Full", "Off" } },
-  { "Frame rate", "fps", { "20", "40" } },
+  { "Gate arrow", "arrow", YES }, { "Frame rate", "fps", { "20", "40" } },
 }
 -- rate type, then the KEYS below
 local PRE = { { 2, 130, 73, 30, 100, 73, 30, 50, 0 }, { 1, 70, 670, 0, 70, 670, 0, 50, 0 }, { 1, 50, 720, 45, 50, 540, 45, 45, 50 } }

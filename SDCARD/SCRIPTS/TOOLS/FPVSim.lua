@@ -2,10 +2,10 @@ local toolName = "TNS| FPV Sim|TNE"
 -- Meteor75 Pro simulator for 128x64 EdgeTX radios. Files live in /SCRIPTS/FPVSIM
 local DIR = "/SCRIPTS/FPVSIM/"
 -- every setting is a whole number so it saves as key=value
-local cfg = { track = 1, mode = 1, size = 1, cam = 30, fov = 110, arm = 1, rst = 1,
+local cfg = { v = 2, track = 1, mode = 1, size = 1, cam = 30, fov = 120, arm = 1, rst = 1,
   -- stock Liftoff: Micro Drones rates (Betaflight type 1.30 / 0.73 / 0.30, yaw 1.00)
   preset = 1, rt = 2, rc = 130, rm = 73, re = 30, yc = 100, ym = 73, ye = 30, tm = 50, te = 0,
-  batt = 1, snd = 1, vib = 1, hud = 1, fps = 2 }
+  batt = 1, snd = 4, vib = 1, hud = 1, fps = 2, arrow = 2 }
 local E = { cfg = cfg, best = {}, dir = DIR }
 local run, nextScreen, err
 local rf, rfRestore
@@ -15,10 +15,16 @@ local function load_cfg()
   if not f then return end
   local s = io.read(f, 1500) or ""
   io.close(f)
+  cfg.v = 1
   for k, v in string.gmatch(s, "(%w+)=(%-?%d+)") do
     local t = string.match(k, "^best(%d+)$")
     if t then E.best[tonumber(t)] = tonumber(v)
     elseif cfg[k] then cfg[k] = tonumber(v) end
+  end
+  -- settings saved by the first version: move to the new defaults once
+  if cfg.v < 2 then
+    cfg.v, cfg.snd = 2, 4
+    if cfg.fov == 110 then cfg.fov = 120 end
   end
 end
 
