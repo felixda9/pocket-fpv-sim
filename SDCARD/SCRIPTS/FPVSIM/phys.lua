@@ -30,7 +30,7 @@ local w1, w2, w3, w4 = 0, 0, 0, 0         -- FR RR RL FL
 local ir, ip, iy, lgr, lgp = 0, 0, 0, 0, 0
 local spr, spp, spy = 0, 0, 0
 local air, spd, vbat, used, amps = false, 0, 4.3, 0, 0
-local nr, np, near = 0, 0, false
+local nr, np = 0, 0
 local lift = 0                            -- thrust along body z (m/s2)
 local hit = 0                             -- strongest impact this frame (m/s)
 
@@ -96,7 +96,10 @@ local function contact(k, nx, ny, nz, d)
   vz = vz + rz * jx + fz * jy + uz * jz
 end
 
-local function collide()
+-- step() keeps the state in locals for speed: this takes what contacts need and returns what they change
+local function collide(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u, v)
+  px, py, pz, vx, vy, vz, wr, wp, wy, ir, ip, iy = a, b, c, d, e, f, g, h, i, j, k, l
+  rx, ry, rz, fx, fy, fz, ux, uy, uz, lift = m, n, o, p, q, r, s, t, u, v
   for k = 1, 8 do
     local bx, by, bz = CX[k], CY[k], CZ[k]
     local x = px + rx * bx + fx * by + ux * bz
@@ -147,12 +150,45 @@ local function collide()
       vx, vy, vz = vx * .9, vy * .9, 0
     end
   end
+  return px, py, pz, vx, vy, vz, wr, wp, wy, ir, ip, iy
+end
+
+-- can the quad (radius .07) touch a nearby box or gate at all? Saves the full contact check
+local function close(x, y, z)
+  for i = 1, nnb do
+    local b = nb[i]
+    if x > b[1] - .08 and x < b[4] + .08 and y > b[2] - .08 and y < b[5] + .08 and z > b[3] - .08 and z < b[6] + .08 then return true end
+  end
+  for i = 1, nng do
+    local g = ng[i]
+    local dx, dy, s, c = x - g[1], y - g[2], g.s, g.c
+    local ly = s * dx + c * dy
+    if ly > -.15 and ly < .15 then
+      local lx, lz, r = c * dx - s * dy, z - g[3], g.ho + .08
+      if lx > -r and lx < r and lz > -r and lz < r then
+        r = g.hi - .08
+        if not (lx > -r and lx < r and lz > -r and lz < r) then return true end
+      end
+    end
+  end
+end
+
+local function get()
+  return px, py, pz, vx, vy, vz, wr, wp, wy, ir, ip, iy, rx, ry, rz, fx, fy, fz, ux, uy, uz, w1, w2, w3, w4, lgr, lgp, spr, spp, spy, spd
+end
+
+local function put(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u, v, w, x, y, z, aa, ab, ac, ad, ae)
+  px, py, pz, vx, vy, vz, wr, wp, wy, ir, ip, iy = a, b, c, d, e, f, g, h, i, j, k, l
+  rx, ry, rz, fx, fy, fz, ux, uy, uz = m, n, o, p, q, r, s, t, u
+  w1, w2, w3, w4, lgr, lgp, spr, spp, spy, spd = v, w, x, y, z, aa, ab, ac, ad, ae
 end
 
 -- advance n steps. tr/tp/ty: target rates (deg/s), thr 0..1
 local function step(n, tr, tp, ty, thr, armed)
   hit = 0
   if n < 1 then return end -- two ticks inside one 10 ms clock step
+  local px, py, pz, vx, vy, vz, wr, wp, wy, ir, ip, iy, rx, ry, rz, fx, fy, fz, ux, uy, uz, w1, w2, w3, w4, lgr, lgp, spr, spp, spy, spd = get()
+  local DT, DEG, IR, IP, IY, ARM, RAM, KQ, JM = DT, DEG, IR, IP, IY, ARM, RAM, KQ, JM
   -- objects close enough to touch during this frame
   local reach = 0.12 + spd * DT * n
   nnb, nng = 0, 0
@@ -169,7 +205,7 @@ local function step(n, tr, tp, ty, thr, armed)
     local dx, dy, dz = px - g[1], py - g[2], pz - g[3]
     if dx * dx + dy * dy + dz * dz < r * r then nng = nng + 1; ng[nng] = g end
   end
-  near = nnb + nng > 0
+  local near = nnb + nng > 0
 
   local dr, dp, dy = (tr - spr) / n, (tp - spp) / n, (ty - spy) / n
   local ffr, ffp, ffy = dr * FR / DT, dp * FP / DT, dy * FY / DT
@@ -198,6 +234,10 @@ local function step(n, tr, tp, ty, thr, armed)
   end
 
   local v1, v2, v3, v4, o1, o2, o3, o4
+  local A1, A2, A3, A4, KV, DXY, DZ, HLIP = A1, A2, A3, A4, KV, DXY, DZ, HLIP
+  local PR, PP, PY, IIR, IIP, IIY = PR, PP, PY, IIR, IIP, IIY
+  local nr, np, air = nr, np, air
+  local x1, y1, z1 = W - .08, L - .08, H - .08
   for _ = 1, n do
     spr, spp, spy = spr + dr, spp + dp, spy + dy
     if armed then
@@ -259,8 +299,6 @@ local function step(n, tr, tp, ty, thr, armed)
     local d = ram + DXY * spd
     local ax, ay, az = -d * bx * rmp, -d * by * rmp, (t1 + t2 + t3 + t4 - DZ * spd * bz) * rmp
 
-    lift = az
-
     -- moments
     wr = wr + ((t3 + t4 - t1 - t2) * ARM - ram * HLIP * bx + nr) * IR * DT
     wp = wp + ((t1 + t4 - t2 - t3) * ARM + ram * HLIP * by + np) * IP * DT
@@ -277,7 +315,10 @@ local function step(n, tr, tp, ty, thr, armed)
       fx - c * rx + a * ux, fy - c * ry + a * uy, fz - c * rz + a * uz,
       ux + b * rx - a * fx, uy + b * ry - a * fy, uz + b * rz - a * fz
 
-    if near or pz < .08 or pz > H - .08 or px < .08 or px > W - .08 or py < .08 or py > L - .08 then collide() end
+    if pz < .08 or pz > z1 or px < .08 or px > x1 or py < .08 or py > y1 or near and close(px, py, pz) then
+      px, py, pz, vx, vy, vz, wr, wp, wy, ir, ip, iy =
+        collide(px, py, pz, vx, vy, vz, wr, wp, wy, ir, ip, iy, rx, ry, rz, fx, fy, fz, ux, uy, uz, az)
+    end
   end
 
   -- keep the attitude orthonormal
@@ -289,6 +330,7 @@ local function step(n, tr, tp, ty, thr, armed)
   rx, ry, rz = rx * s, ry * s, rz * s
   fx, fy, fz = uy * rz - uz * ry, uz * rx - ux * rz, ux * ry - uy * rx
   spd = sqrt(vx * vx + vy * vy + vz * vz)
+  put(px, py, pz, vx, vy, vz, wr, wp, wy, ir, ip, iy, rx, ry, rz, fx, fy, fz, ux, uy, uz, w1, w2, w3, w4, lgr, lgp, spr, spp, spy, spd)
 
   -- battery: 550 mAh LiHV, 30 mOhm pack + plug, 0.7 A for camera/VTX/FC
   local i = 0.7
