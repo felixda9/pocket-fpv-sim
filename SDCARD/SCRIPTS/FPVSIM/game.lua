@@ -20,7 +20,7 @@ local AIL, ELE, THR, RUD = src("ail"), src("ele"), src("thr"), src("rud")
 local ARM = cfg.arm > 1 and src(({ "sa", "sb", "sc", "sd", "se" })[cfg.arm - 1])
 local RST = cfg.rst < 6 and src(({ "se", "sa", "sb", "sc", "sd" })[cfg.rst])
 
-local state = "wait"              -- wait | fly | down | pause | link
+local state = "wait"              -- wait | fly | down | pause
 local nxt = trk.free and 0 or 1
 local lap, lapT, tick = 0, nil, 0 -- laps done, lap time (10 ms), race clock
 local flip, banner, bannerT, bannerV = 0, nil, 0, nil
@@ -224,20 +224,6 @@ return function(ev)
   local el = t0 - last
   last = t0
   if el > 12 then el = 12 end
-
-  -- the real quad is powered and listening: never let the sticks fly both
-  if getRSSI() > 0 then
-    state = "link"
-    lcd.clear()
-    FR(0, 0, 128, 12, FORCE)
-    TX(64, 3, "REAL QUAD IS ON!", CENTER + INVERS)
-    TX(64, 20, "Your sticks control it.", CENTER)
-    TX(64, 32, "Unplug its battery", CENTER)
-    TX(64, 41, "to keep playing.", CENTER)
-    TX(64, 55, "[RTN] Main menu", CENTER + SMLSIZE)
-    if ev == EVT_VIRTUAL_EXIT then E.go("menu") end
-    return
-  elseif state == "link" then state = "wait" end
 
   if RST then
     local v = getValue(RST)

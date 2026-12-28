@@ -24,7 +24,7 @@ local PRE = { { 2, 130, 73, 30, 100, 73, 30, 50, 0 }, { 1, 70, 670, 0, 70, 670, 
 local ALT = { rc = "R/P RC rate", rm = "R/P super", yc = "Yaw RC rate", ym = "Yaw super" }
 local KEYS = { "rc", "rm", "re", "yc", "ym", "ye", "tm", "te" }
 
-local page, sel, top, edit = cfg.seen == 0 and "warn" or "main", 1, 1, false
+local page, sel, top, edit = "main", 1, 1, false
 local dirty = false
 local ang = 0
 
@@ -127,7 +127,7 @@ local function main(ev)
   end
   lcd.clear()
   title("FPV SIM")
-  lcd.drawText(125, 2, "Meteor75 Pro", RIGHT + INVERS)
+  lcd.drawText(125, 2, "RF OFF", RIGHT + INVERS)
   row(15, "FLY", nil, sel == 1, false, 82)
   row(26, "Track", nil, sel == 2, false, 82)
   row(37, "Mode", nil, sel == 3, false, 82)
@@ -169,17 +169,6 @@ local function settings(ev)
   lcd.drawFilledRectangle(126, 10 + math.floor((top - 1) * 36 / (#SET - 6)), 2, 17, FORCE)
 end
 
-local function warn(ev)
-  lcd.clear()
-  title("BEFORE YOU FLY")
-  lcd.drawText(3, 15, "Your radio still sends")
-  lcd.drawText(3, 24, "while you play. Unplug")
-  lcd.drawText(3, 33, "the real quad first!")
-  lcd.drawText(64, 50, "[ENTER] Got it", CENTER)
-  if ev == EVT_VIRTUAL_ENTER then cfg.seen = 1; E.save(); page = "main"
-  elseif ev == EVT_VIRTUAL_EXIT then E.go(nil) end
-end
-
 return function(ev)
-  if page == "main" then main(ev) elseif page == "set" then settings(ev) else warn(ev) end
+  if page == "main" then main(ev) else settings(ev) end
 end

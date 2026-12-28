@@ -5,9 +5,10 @@ local DIR = "/SCRIPTS/FPVSIM/"
 local cfg = { track = 1, mode = 1, size = 1, cam = 30, fov = 110, arm = 1, rst = 1,
   -- stock Liftoff: Micro Drones rates (Betaflight type 1.30 / 0.73 / 0.30, yaw 1.00)
   preset = 1, rt = 2, rc = 130, rm = 73, re = 30, yc = 100, ym = 73, ye = 30, tm = 50, te = 0,
-  batt = 1, snd = 1, vib = 1, hud = 1, fps = 2, seen = 0 }
+  batt = 1, snd = 1, vib = 1, hud = 1, fps = 2 }
 local E = { cfg = cfg, best = {}, dir = DIR }
 local run, nextScreen, err
+local rf, rfRestore
 
 local function load_cfg()
   local f = io.open(DIR .. "config.txt", "r")
@@ -30,7 +31,13 @@ function E.save()
 end
 
 function E.part(name, ...)
-  local c, e = loadScript(DIR .. name .. ".lua")
+  local path = DIR .. name .. ".lua"
+  -- the first load compiles and saves a copy without debug data, which needs far less memory
+  local c, e = loadScript(path)
+  c = nil
+  collectgarbage()
+  c = loadScript(path, "b")
+  if not c then c, e = loadScript(path) end
   if not c then err = e or "?"; return nil end
   return c(...)
 end
@@ -40,7 +47,17 @@ function E.go(name) nextScreen = name or "quit" end
 
 local function init()
   load_cfg()
+  rf, rfRestore = E.part("rf")
   nextScreen = "menu"
+end
+
+local function rfScreen(live)
+  lcd.clear()
+  lcd.drawFilledRectangle(0, 0, 128, 12, FORCE)
+  lcd.drawText(64, 3, live and "REAL QUAD IS ON!" or "TRANSMITTER IS ON", CENTER + INVERS)
+  lcd.drawText(64, 21, live and "Unplug its battery" or "Pick a model with its", CENTER)
+  lcd.drawText(64, 31, live and "to start the sim." or "RF module set to OFF.", CENTER)
+  lcd.drawText(64, 52, "[RTN] Exit", CENTER)
 end
 
 local step = 0
@@ -54,8 +71,16 @@ local function main(ev)
     lcd.drawText(1, 48, "to /SCRIPTS on the SD card", SMLSIZE)
     return ev == EVT_VIRTUAL_EXIT and 1 or 0
   end
+  local s = rf()
+  if nextScreen == "quit" or (s ~= "off" and ev == EVT_VIRTUAL_EXIT) then
+    rfRestore()
+    return 1
+  end
+  if s ~= "off" then
+    rfScreen(s == "live")
+    return 0
+  end
   if nextScreen then
-    if nextScreen == "quit" then return 1 end
     -- one tick to show the message, then load
     if step == 0 then
       run = nil
