@@ -14,6 +14,7 @@
 - Betaflight-style PID loop and rates, with Liftoff: Micro Drones rates by default
 - Acro, Angle and Horizon
 - Four gate tracks with lap times, plus free fly
+- Transmitter is off while you play
 - No custom firmware
 
 ## Install
@@ -22,8 +23,8 @@
 2. Run `install.bat`, or copy the `SCRIPTS` folder from `SDCARD` to the SD card.
 3. Eject the drive, press **SYS** and open **FPV Sim**.
 
-> [!WARNING]
-> The radio keeps transmitting while you play. Unplug your real quad first.
+> [!NOTE]
+> The sim switches the transmitter off and back on by itself on EdgeTX 2.8 to 2.10. On newer versions, pick a model with its RF module set to OFF first.
 
 ## Controls
 
